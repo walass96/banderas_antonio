@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Juego de Banderas del Mundo</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gradient-to-br from-blue-500 to-indigo-700 min-h-screen flex items-center justify-center text-white">
+
+  <div class="bg-white text-gray-800 rounded-2xl shadow-2xl p-6 w-full max-w-md">
+    <h1 class="text-2xl font-bold text-center mb-2">🌍 ¿De qué país es esta bandera?</h1>
+
+    <!-- Progress -->
+    <p class="text-center text-sm mb-4">Bandera <span id="round">1</span> / 10</p>
+
+    <!-- Flag -->
+    <div class="flex justify-center mb-4">
+      <img id="flag" src="" alt="Bandera" class="w-48 h-32 object-contain border rounded-lg" />
+    </div>
+
+    <!-- Timer -->
+    <div class="text-center mb-4">
+      <p class="text-lg font-semibold">⏱️ Puntos disponibles: <span id="timer">10</span></p>
+    </div>
+
+    <!-- Answers -->
+    <div id="answers" class="grid grid-cols-1 gap-3 mb-4"></div>
+
+    <!-- Message -->
+    <p id="message" class="text-center font-bold mb-4"></p>
+
+    <!-- Score -->
+    <div class="flex justify-between text-sm font-medium">
+      <span>⭐ Puntuación: <span id="score">0</span></span>
+      <span>❌ Fallos: <span id="wrong">0</span></span>
+    </div>
+  </div>
+
+  <script>
+    let countries = [];
+    let correctAnswer = null;
+    let timer = 10;
+    let timerInterval = null;
+    let score = 0;
+    let wrong = 0;
+    let round = 1;
+    const maxRounds = 10;
+    let answered = false;
+
+    async function loadCountries() {
+      const res = await fetch('https://restcountries.com/v3.1/all?fields=name,flags');
+      countries = await res.json();
+      nextQuestion();
+    }
+
+    function getRandomCountries(num) {
+      return [...countries].sort(() => 0.5 - Math.random()).slice(0, num);
+    }
+
+    function startTimer() {
+      timer = 10;
+      document.getElementById('timer').textContent = timer;
+      timerInterval = setInterval(() => {
+        timer--;
+        document.getElementById('timer').textContent = timer;
+        if (timer === 0) {
+          clearInterval(timerInterval);
+          if (!answered) {
+            wrong++;
+            showMessage(false);
+          }
+        }
+      }, 1000);
+    }
+
+    function nextQuestion() {
+      if (round > maxRounds) {
+        showFinalResult();
+        return;
+      }
+
+      answered = false;
+      document.getElementById('message').textContent = '';
+      document.getElementById('round').textContent = round;
+
+      const options = getRandomCountries(4);
+      correctAnswer = options[Math.floor(Math.random() * options.length)];
+
+      document.getElementById('flag').src = correctAnswer.flags.svg;
+
+      const answersDiv = document.getElementById('answers');
+      answersDiv.innerHTML = '';
+
+      options.forEach(country => {
+        const btn = document.createElement('button');
+        btn.textContent = country.name.common;
+        btn.className = 'bg-gray-100 hover:bg-indigo-100 text-gray-800 py-2 px-4 rounded-xl font-medium transition';
+        btn.onclick = () => checkAnswer(country);
+        answersDiv.appendChild(btn);
+      });
+
+      startTimer();
+    }
+
+    function checkAnswer(country) {
+      if (answered) return;
+      answered = true;
+      clearInterval(timerInterval);
+
+      if (country.name.common === correctAnswer.name.common) {
+        score += timer;
+        showMessage(true);
+      } else {
+        wrong++;
+        showMessage(false);
+      }
+    }
+
+    function showMessage(correct) {
+      const message = document.getElementById('message');
+      if (correct) {
+        message.textContent = '🔥 Muy buena crack';
+        message.className = 'text-center text-green-600 font-bold mb-4';
+      } else {
+        message.textContent = `❌ Incorrecto. Era ${correctAnswer.name.common}`;
+        message.className = 'text-center text-red-600 font-bold mb-4';
+      }
+
+      updateScore();
+
+      setTimeout(() => {
+        round++;
+        nextQuestion();
+      }, 3000);
+    }
+
+    function updateScore() {
+      document.getElementById('score').textContent = score;
+      document.getElementById('wrong').textContent = wrong;
+    }
+
+    function showFinalResult() {
+      document.querySelector('.bg-white').innerHTML = `
+        <h2 class="text-2xl font-bold text-center mb-4">🏁 Juego terminado</h2>
+        <p class="text-center mb-2">⭐ Puntuación final: <strong>${score}</strong></p>
+        <p class="text-center mb-6">❌ Fallos: <strong>${wrong}</strong></p>
+        <button onclick="location.reload()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-2 rounded-xl font-semibold transition">
+          Jugar otra vez
+        </button>
+      `;
+    }
+
+    loadCountries();
+  </script>
+
+</body>
+</html>
